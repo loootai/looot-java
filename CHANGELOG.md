@@ -5,6 +5,16 @@ and the version follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- A 500 `internal_error` is retried once, with the same idempotency key. `capabilityRequest` is
+  not retried on a 500.
+
+### Fixed
+
+- The README quickstart no longer throws when the gateway omits `available`.
+- `mvnw` checks the SHA-256 of the Maven archive it downloads, on Linux and macOS.
+
 ## [0.1.0] - 2026-10-31
 
 ### Added

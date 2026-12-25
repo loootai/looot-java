@@ -1,6 +1,8 @@
 package ai.looot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import ai.looot.model.Balance;
 import ai.looot.model.Run;
@@ -17,7 +19,7 @@ class QuickstartTest extends TestSupport {
     Looot looot = builder().env(Map.of("LOOOT_TOKEN", TOKEN)::get).build();
 
     Balance balance = looot.balance();
-    if (balance.getAvailable() <= 0) {
+    if (balance.getAvailable() != null && balance.getAvailable() <= 0) {
       System.out.println("Add credit: " + balance.getTopUpLink().url());
       return;
     }
@@ -33,5 +35,13 @@ class QuickstartTest extends TestSupport {
     assertEquals("job:people.email.find", body.get("endpointId").asText());
     assertEquals("true", body.get("fallback").toString());
     assertEquals("jane.doe@example.com", run.getResult().path("email").asText());
+  }
+
+  @Test
+  void balanceCheckSurvivesAMissingAvailable() {
+    ok("{}");
+    Balance balance = client().balance();
+    assertNull(balance.getAvailable());
+    assertFalse(balance.getAvailable() != null && balance.getAvailable() <= 0);
   }
 }
