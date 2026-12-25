@@ -34,7 +34,7 @@ Set `LOOOT_TOKEN` to an agent token or a dashboard API key. Then find a work ema
 ```java
 Looot looot = Looot.create(); // reads LOOOT_TOKEN
 Balance balance = looot.balance();
-if (balance.getAvailable() <= 0) {
+if (balance.getAvailable() != null && balance.getAvailable() <= 0) {
   System.out.println("Add credit: " + balance.getTopUpLink().url());
   return;
 }
@@ -127,8 +127,8 @@ give none. Build your own from your record, for example `lead-4821-email`, so a 
 replays the run instead of paying twice.
 
 The client retries 429, retryable 503 answers and network failures up to 2 times, with the same
-key. It waits `retry-after` when the gateway sends it, capped at 30 s, else 0.5 s then 1 s. It
-never retries another 4xx. Set `maxRetries(0)` to turn this off.
+key. A 500 `internal_error` is retried once. It waits `retry-after` when the gateway sends it,
+capped at 30 s, else 0.5 s then 1 s. It never retries another 4xx. Set `maxRetries(0)` to turn this off.
 
 After a failed run, or after `insufficient_balance`, run again with a new key. The same key only
 replays the settled answer.

@@ -74,7 +74,10 @@ public final class Looot {
   /** Default per-request timeout, enough for a 60 s {@code wait}. */
   public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(75);
 
-  /** Default number of automatic retries on 429, retryable 503 and transport failures. */
+  /**
+   * Default number of automatic retries on 429, retryable 503 and transport failures. A 500 {@code
+   * internal_error} is retried once at most.
+   */
   public static final int DEFAULT_MAX_RETRIES = 2;
 
   static final double MAX_RETRY_WAIT_SECONDS = 30;
@@ -454,19 +457,26 @@ public final class Looot {
         Thread.currentThread().interrupt();
         throw new LoootError(0, "interrupted", call.method + " " + call.path + " was interrupted", null, null, false, null, null, null, e);
       }
-      if (attempt >= maxRetries || !shouldRetry(call, error)) {
+      if (attempt >= maxRetries || !shouldRetry(call, error, attempt)) {
         throw error;
       }
       sleep(retryDelay(error, attempt));
     }
   }
 
-  private static boolean shouldRetry(Call call, LoootError error) {
+  private static boolean shouldRetry(Call call, LoootError error, int attempt) {
     if (error.getStatus() == 0) {
       return call.retrySafe && error.isRetryable();
     }
     if (error.getStatus() == 429) {
       return true;
+    }
+    if (error.getStatus() == 500) {
+      // Once at most, and only for the gateway's own code, not for a proxy's bare 500.
+      return attempt == 0
+          && call.retrySafe
+          && "internal_error".equals(error.getCode())
+          && error.isRetryable();
     }
     return error.getStatus() == 503 && !"billing_unavailable".equals(error.getCode());
   }
@@ -732,7 +742,10 @@ public final class Looot {
       return this;
     }
 
-    /** Automatic retries on 429, retryable 503 and transport failures, 0 to 2. Default 2. */
+    /**
+     * Automatic retries on 429, retryable 503 and transport failures, 0 to 2. Default 2. A 500
+     * {@code internal_error} is retried once at most.
+     */
     public Builder maxRetries(int maxRetries) {
       this.maxRetries = maxRetries;
       return this;

@@ -93,6 +93,37 @@ class ErrorsTest extends TestSupport {
   }
 
   @Test
+  void internalErrorIsRetriedOnceWithTheSameIdempotencyKey() throws Exception {
+    reply(500, "{\"error\":{\"code\":\"internal_error\",\"message\":\"Oops\",\"requestId\":\"r1\"}}");
+    reply(201, "{\"runId\":\"run_1\",\"status\":\"queued\"}");
+    Run run = client().run(RunRequest.of("icypeas-email-verify", map("email", "a@b.co")));
+    assertEquals("run_1", run.getRunId());
+    assertEquals(bodyOf(taken()).get("idempotencyKey").asText(), bodyOf(taken()).get("idempotencyKey").asText());
+    assertEquals(List.of(Duration.ofMillis(500)), sleeps);
+  }
+
+  @Test
+  void repeatedInternalErrorStopsAfterOneRetry() {
+    for (int i = 0; i < 3; i++) {
+      reply(500, "{\"error\":{\"code\":\"internal_error\",\"message\":\"Oops\",\"requestId\":\"r" + i + "\"}}");
+    }
+    LoootError error = assertThrows(LoootError.class, () -> client().balance());
+    assertEquals("r1", error.getRequestId());
+    assertEquals(2, server.getRequestCount());
+  }
+
+  @Test
+  void internalErrorIsNotRetriedWhenTheBodySaysSoOrOnCapabilityRequest() {
+    reply(500, "{\"error\":{\"code\":\"internal_error\",\"message\":\"Oops\",\"retryable\":false}}");
+    reply(500, "{\"error\":{\"code\":\"internal_error\",\"message\":\"Oops\"}}");
+    assertThrows(LoootError.class, () -> client().balance());
+    assertEquals(1, server.getRequestCount());
+    assertThrows(LoootError.class, () -> client().capabilityRequest(CapabilityRequest.of("t", "d")));
+    assertEquals(2, server.getRequestCount());
+    assertTrue(sleeps.isEmpty());
+  }
+
+  @Test
   void retriesCanBeTurnedOff() {
     reply(429, "{\"error\":{\"code\":\"run_rate_limited\",\"message\":\"Slow down\",\"requestId\":\"r\"}}");
     LoootError error = assertThrows(LoootError.class, () -> builder().token(TOKEN).maxRetries(0).build().balance());
